@@ -20,7 +20,7 @@ public final class ImageDownloader {
         NetworkCapabilities caps = cm == null || active == null ? null : cm.getNetworkCapabilities(active);
         if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))
             throw new SecurityException("Wi-Fi is required; mobile-data downloads are blocked");
-        HttpsURLConnection connection = (HttpsURLConnection) uri.toURL().openConnection();
+        HttpsURLConnection connection = (HttpsURLConnection) active.openConnection(uri.toURL());
         connection.setConnectTimeout(15000);
         connection.setReadTimeout(30000);
         connection.setInstanceFollowRedirects(false);
