@@ -1,5 +1,7 @@
 name: Pakmono Android build
 on:
+  push:
+    branches: [fix/imagestore-close-and-version-sync]
   workflow_dispatch:
     inputs:
       telegram_delivery:
