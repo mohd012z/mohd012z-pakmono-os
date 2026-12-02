@@ -17,6 +17,10 @@ import com.pakmono.os.core.RuntimeBackend;
 import com.pakmono.os.core.UnavailableBackend;
 import com.pakmono.os.overlay.FloatingService;
 import com.pakmono.os.store.ImageStore;
+import com.pakmono.os.store.ImageDownloader;
+import com.pakmono.os.core.HostCapabilities;
+import com.pakmono.os.core.OsSourceRegistry;
+import com.pakmono.os.core.SourcePolicy;
 import java.io.File;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -31,6 +35,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private LinearLayout page;
     private EditText expectedHash;
+    private EditText sourceUrl;
     private String imageHash="";
     private String imagePath="";
     @Override public void onCreate(Bundle state) {
@@ -117,7 +122,7 @@ public final class MainActivity extends Activity {
     private void renderImages() {
         heading("Guest image manager");
         LinearLayout c=card();
-        info(c,"Verified image",verifiedImagePresent() ? imageHash.substring(0,16)+"…  •  stored privately" : "None imported");
+        info(c,"Stored verified asset",verifiedImagePresent() ? imageHash.substring(0,16)+"…  •  checksum verified on import" : "None imported");
         info(c,"Accepted imports","Local .img / ROM packages are stored without flashing or execution. A trusted SHA-256 is mandatory.");
         expectedHash=new EditText(this);
         expectedHash.setSingleLine(true);expectedHash.setTextSize(13);
@@ -125,6 +130,12 @@ public final class MainActivity extends Activity {
         expectedHash.setHint("Official SHA-256 checksum (64 hex characters)");
         expectedHash.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         c.addView(expectedHash);
+        sourceUrl=new EditText(this);
+        sourceUrl.setSingleLine(true); sourceUrl.setTextSize(13);
+        sourceUrl.setTextColor(Color.WHITE); sourceUrl.setHintTextColor(MUTED);
+        sourceUrl.setHint("Direct official HTTPS download URL (optional)");
+        sourceUrl.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        c.addView(sourceUrl);
         button(c,"Choose ROM file",()->{
             if (!expectedHash.getText().toString().trim().matches("(?i)[a-f0-9]{64}")) {
                 message("Enter the trusted SHA-256 before importing");return;
@@ -133,8 +144,29 @@ public final class MainActivity extends Activity {
             intent.setType("*/*");intent.addCategory(Intent.CATEGORY_OPENABLE);
             startActivityForResult(intent,PICK_IMAGE);
         });
-        button(c,"Open official Android GSI reference",()->open("https://developer.android.com/topic/generic-system-image/releases"));
-        button(c,"Open official LineageOS downloads",()->open("https://download.lineageos.org/"));
+        button(c,"Download verified image (Wi-Fi only)",()->{
+            String checksum=expectedHash.getText().toString().trim();
+            String link=sourceUrl.getText().toString().trim();
+            if (!checksum.matches("(?i)[a-f0-9]{64}")) {
+                message("Paste the trusted SHA-256 from the official release");return;
+            }
+            try {SourcePolicy.requireOfficialHttps(link);}
+            catch (IllegalArgumentException e) {message(e.getMessage());return;}
+            message("Downloading from official host; data may be charged by network provider");
+            executor.execute(()->{
+                try {
+                    ImageStore.Imported result=ImageDownloader.downloadVerified(getApplicationContext(),link,checksum);
+                    imageHash=result.sha256;imagePath=result.path.getAbsolutePath();
+                    getPreferences(MODE_PRIVATE).edit().putString("image_sha",imageHash)
+                        .putString("image_path",imagePath).apply();
+                    runOnUiThread(()->{if (!isFinishing()){draw("Images");message("SHA-256 verified: "+result.bytes+" bytes");}});
+                } catch (Exception ex) {
+                    runOnUiThread(()->{if (!isFinishing())message("Download rejected: "+ex.getMessage());});
+                }
+            });
+        });
+        button(c,"Open official Android GSI reference",()->open(OsSourceRegistry.AOSP_GSI.url));
+        button(c,"Open official LineageOS downloads",()->open(OsSourceRegistry.LINEAGE.url));
         info(c,"Compatibility","A standalone GSI system.img is not a complete, bootable VM. Kernel, init, storage and virtual devices require an independently tested backend.");
     }
     private void renderSettings() {
@@ -148,6 +180,7 @@ public final class MainActivity extends Activity {
         heading("Engineering diagnostics");
         LinearLayout diag=card();
         info(diag,"VM backend",backend.name()+" (boot unavailable)");
+        info(diag,"Host capability hints",new HostCapabilities(this).summary());
         info(diag,"AVF advertised by host",getPackageManager().hasSystemFeature("android.software.virtualization_framework")?"Yes; APIs still restricted":"Not reported");
         info(diag,"Permissions","No host root, filesystem flashing or secret ROM endpoint use.");
         button(diag,"Check runtime gate",()->{
@@ -157,7 +190,7 @@ public final class MainActivity extends Activity {
     }
     private boolean verifiedImagePresent() {
         return imageHash.matches("[a-f0-9]{64}") && new File(imagePath).isFile()
-            && new File(imagePath).getName().equals(imageHash+".img");
+            && new File(imagePath).getName().equals(imageHash+".asset");
     }
     private void pickMode(GuestSession.GuestMode mode) {
         session.selectMode(mode);
