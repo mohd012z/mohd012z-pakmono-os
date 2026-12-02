@@ -1,5 +1,10 @@
 name: Pakmono Android build
 on:
+  push:
+    branches: [feature/dual-arm-abi]
+    paths:
+      - 'app/src/main/cpp/**'
+      - '.github/workflows/android.yml'
   workflow_dispatch:
     inputs:
       telegram_delivery:
@@ -31,7 +36,7 @@ jobs:
           set -eu
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$APK"
           unzip -p "$APK" lib/arm64-v8a/libpakmono_native.so > /tmp/pakmono-native.so
           readelf -h /tmp/pakmono-native.so | grep -E 'Machine:.*AArch64'
           readelf -Ws /tmp/pakmono-native.so | grep 'Java_com_pakmono_os_core_NativeProbe_probe'
@@ -40,6 +45,7 @@ jobs:
           readelf -h /tmp/pakmono-arm32.so | grep -E 'Class:.*ELF32'
           readelf -Ws /tmp/pakmono-arm32.so | grep 'Java_com_pakmono_os_core_NativeProbe_probe'
           readelf -h /tmp/pakmono-native.so | grep -E 'Class:.*ELF64'
+          readelf -Wl /tmp/pakmono-native.so | gawk '/^  LOAD/ { n++; if (strtonum($NF) < 16384) bad=1 } END { exit (n==0 || bad) }'
           mkdir -p dist
           cp "$APK" dist/Pakmono_OS_V0.3_DualARM_debug.apk
           cd dist
@@ -53,7 +59,7 @@ jobs:
           if-no-files-found: error
 
       - name: Deliver verified APK via Pakmono bot
-        if: inputs.telegram_delivery
+        if: github.event_name == 'workflow_dispatch' && inputs.telegram_delivery
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
