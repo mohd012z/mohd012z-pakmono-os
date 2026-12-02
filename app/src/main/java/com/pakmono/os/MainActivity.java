@@ -80,7 +80,7 @@ public final class MainActivity extends Activity {
         root.setPadding(dp(16),dp(38),dp(16),dp(8));setContentView(root);
         LinearLayout top=new LinearLayout(this);top.setOrientation(LinearLayout.HORIZONTAL);
         top.addView(text("◆",26,CYAN));TextView title=text("  PAKMONO OS",22,Color.WHITE);
-        title.setTypeface(null,1);top.addView(title);root.addView(top);
+        title.setTypeface(null,android.graphics.Typeface.BOLD);top.addView(title);root.addView(top);
         TextView subtitle=text("Independent VM research host  •  v0.3",13,MUTED);root.addView(subtitle);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
         page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
