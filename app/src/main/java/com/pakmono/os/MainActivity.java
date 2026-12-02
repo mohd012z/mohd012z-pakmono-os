@@ -81,7 +81,7 @@ public final class MainActivity extends Activity {
         LinearLayout top=new LinearLayout(this);top.setOrientation(LinearLayout.HORIZONTAL);
         top.addView(text("◆",26,CYAN));TextView title=text("  PAKMONO OS",22,Color.WHITE);
         title.setTypeface(null,1);top.addView(title);root.addView(top);
-        TextView subtitle=text("Independent VM research host  •  v0.2",13,MUTED);root.addView(subtitle);
+        TextView subtitle=text("Independent VM research host  •  v0.3",13,MUTED);root.addView(subtitle);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
         page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(0,dp(10),0,dp(10));scroll.addView(page);
@@ -208,6 +208,8 @@ public final class MainActivity extends Activity {
         heading("Engineering diagnostics");
         LinearLayout diag=card();
         info(diag,"VM backend",backend.name()+" (boot unavailable)");
+        info(diag,"Native ARM64",com.pakmono.os.core.NativeProbe.status());
+        info(diag,"Pending","Guest kernel, QEMU engine, Android boot, root isolation, guest display and file transport");
         info(diag,"Host capability hints",new HostCapabilities(this).summary());
         info(diag,"AVF advertised by host",getPackageManager().hasSystemFeature("android.software.virtualization_framework")?"Yes; APIs still restricted":"Not reported");
         info(diag,"Permissions","No host root, filesystem flashing or secret ROM endpoint use.");
