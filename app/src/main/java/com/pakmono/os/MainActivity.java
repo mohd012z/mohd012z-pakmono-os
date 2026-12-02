@@ -108,13 +108,17 @@ public final class MainActivity extends Activity {
         ActivityManager.MemoryInfo mem=new ActivityManager.MemoryInfo();am.getMemoryInfo(mem);
         info(status,"Free resources",String.format(Locale.ROOT,"%d MiB RAM  •  %d MiB storage",
             mem.availMem/1048576,new StatFs(getFilesDir().getPath()).getAvailableBytes()/1048576));
+        com.pakmono.os.core.ResourcePolicy.Budget budget =
+            com.pakmono.os.core.HostTelemetry.sample(this,com.pakmono.os.core.ResourcePolicy.Profile.BALANCED,true);
+        info(status,"Adaptive boot budget",budget.cpu+" vCPU / "+budget.ramMiB+" MiB / "+budget.fps+" FPS"
+            +" | "+(budget.bootAllowed?"Resource gate passed":"Resource gate blocked")+" (not allocated)");
         heading("Guest profile");
         LinearLayout guest=card();
         info(guest,"Selected mode",session.mode()==GuestSession.GuestMode.STANDARD?"Unrooted standard guest":"Rooted lab guest (requires compatible debug image)");
         button(guest,"Select Unrooted",()->pickMode(GuestSession.GuestMode.STANDARD));
         button(guest,"Select Rooted Lab",()->pickMode(GuestSession.GuestMode.ROOTED_LAB));
         button(guest,"Check guest readiness",()->{
-            try { session.prepare(verifiedImagePresent(),backend.available());
+            try { session.prepare(verifiedImagePresent(),backend.available() && com.pakmono.os.core.HostTelemetry.sample(this,com.pakmono.os.core.ResourcePolicy.Profile.BALANCED,true).bootAllowed);
                 message("READY"); }
             catch (IllegalStateException e) { message("Not ready: "+e.getMessage()); }
         });
@@ -208,13 +212,13 @@ public final class MainActivity extends Activity {
         heading("Engineering diagnostics");
         LinearLayout diag=card();
         info(diag,"VM backend",backend.name()+" (boot unavailable)");
-        info(diag,"Native ARM64",com.pakmono.os.core.NativeProbe.status());
+        info(diag,"Native ARM ABI",com.pakmono.os.core.NativeProbe.status());
         info(diag,"Pending","Guest kernel, QEMU engine, Android boot, root isolation, guest display and file transport");
         info(diag,"Host capability hints",new HostCapabilities(this).summary());
         info(diag,"AVF advertised by host",getPackageManager().hasSystemFeature("android.software.virtualization_framework")?"Yes; APIs still restricted":"Not reported");
         info(diag,"Permissions","No host root, filesystem flashing or secret ROM endpoint use.");
         button(diag,"Check runtime gate",()->{
-            try {session.prepare(verifiedImagePresent(),backend.available());message("Guest ready");}
+            try {session.prepare(verifiedImagePresent(),backend.available() && com.pakmono.os.core.HostTelemetry.sample(this,com.pakmono.os.core.ResourcePolicy.Profile.BALANCED,true).bootAllowed);message("Guest ready");}
             catch (IllegalStateException e) {message(e.getMessage());}
         });
     }
