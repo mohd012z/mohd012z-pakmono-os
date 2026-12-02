@@ -16,8 +16,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p evidence
-          clang --target=aarch64-none-elf -nostdlib -fuse-ld=lld -Wl,-Ttext=0x40080000 -Wl,-e,_start tests/native/guest.S -o evidence/guest.elf
-          readelf -h evidence/guest.elf | tee evidence/elf.txt
+          clang --target=aarch64-none-elf -nostdlib -fuse-ld=lld -Wl,-T,tests/native/guest.ld tests/native/guest.S -o evidence/guest.elf
+          readelf -h -l evidence/guest.elf | tee evidence/elf.txt
           set +e
           timeout 15s qemu-system-aarch64 -machine virt -cpu cortex-a57 -accel tcg -smp 2 -m 128M -display none -monitor none -serial stdio -nic none -kernel evidence/guest.elf > evidence/serial.log 2>&1
           rc=$?
