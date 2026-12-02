@@ -12,6 +12,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <service android:name=".runtime.NativeRuntimeService" android:exported="false" android:process=":runtime"/>
         <service android:name=".overlay.FloatingService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-initiated floating control to reopen Pakmono while another app is visible."/>
         </service>
