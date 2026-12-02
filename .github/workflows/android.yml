@@ -5,7 +5,7 @@ on:
       telegram_delivery:
         description: Send verified APK to configured private chat
         type: boolean
-        default: true
+        default: false
 permissions:
   contents: read
 jobs:
@@ -35,14 +35,58 @@ jobs:
           unzip -p "$APK" lib/arm64-v8a/libpakmono_native.so > /tmp/pakmono-native.so
           readelf -h /tmp/pakmono-native.so | grep -E 'Machine:.*AArch64'
           readelf -Ws /tmp/pakmono-native.so | grep 'Java_com_pakmono_os_core_NativeProbe_probe'
-          mkdir -p dist
-          cp "$APK" dist/Pakmono_OS_V0.3_ARM64_debug.apk
+          unzip -p "$APK" lib/armeabi-v7a/libpakmono_native.so > /tmp/pakmono-arm32.so
+          readelf -h /tmp/pakmono-arm32.so | grep -E 'Machine:.*ARM
+          cp "$APK" dist/Pakmono_OS_V0.3_DualARM_debug.apk
           cd dist
           sha256sum *.apk > SHA256SUMS
       - name: Upload installable debug package
         uses: actions/upload-artifact@v4
         with:
-          name: Pakmono-OS-V0.3-ARM64-debug
+          name: Pakmono-OS-V0.3-DualARM-debug
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
+
+      - name: Deliver verified APK via Pakmono bot
+        if: inputs.telegram_delivery
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, json, subprocess, sys
+          token=os.environ.get("BOT_TOKEN","")
+          chat=os.environ.get("CHAT_ID","")
+          if not token or not chat: sys.exit("Telegram secrets missing; GitHub artifact retained")
+          apk=next(pathlib.Path("dist").glob("*.apk"))
+          if apk.stat().st_size > 50_000_000: sys.exit("APK exceeds Telegram upload limit; GitHub artifact retained")
+          def call(method, fields):
+              args=["curl","--silent","--fail","--max-time","180","--request","POST"]
+              for k,v in fields.items(): args += ["--form", k+"="+v]
+              args += ["https://api.telegram.org/bot"+token+"/"+method]
+              p=subprocess.run(args,capture_output=True)
+              if p.returncode: sys.exit("Telegram request failed; GitHub artifact retained")
+              result=json.loads(p.stdout)
+              if not result.get("ok"): sys.exit("Telegram rejected request")
+              return result["result"]
+          bot=call("getMe",{})
+          if bot.get("username","").lower()!="pakmonobot": sys.exit("Unexpected bot identity; delivery blocked")
+          receipt=call("sendDocument",{"chat_id":chat,"document":"@"+str(apk),"caption":"Pakmono verified debug APK | "+pathlib.Path("dist/SHA256SUMS").read_text().strip(),"disable_notification":"true"})
+          print("Telegram upload confirmed; message ID:",receipt["message_id"])
+          PY
+
+          readelf -h /tmp/pakmono-arm32.so | grep -E 'Class:.*ELF32'
+          readelf -Ws /tmp/pakmono-arm32.so | grep 'Java_com_pakmono_os_core_NativeProbe_probe'
+          readelf -h /tmp/pakmono-native.so | grep -E 'Class:.*ELF64'
+          mkdir -p dist
+          cp "$APK" dist/Pakmono_OS_V0.3_DualARM_debug.apk
+          cd dist
+          sha256sum *.apk > SHA256SUMS
+      - name: Upload installable debug package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pakmono-OS-V0.3-DualARM-debug
           path: dist/
           retention-days: 3
           if-no-files-found: error
