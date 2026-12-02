@@ -174,8 +174,10 @@ public final class MainActivity extends Activity {
                 }
             });
         });
-        button(c,"Open official Android GSI reference",()->open(OsSourceRegistry.AOSP_GSI.url));
-        button(c,"Open official LineageOS downloads",()->open(OsSourceRegistry.LINEAGE.url));
+        for (OsSourceRegistry.Entry entry : OsSourceRegistry.publicCatalog()) {
+            info(c,entry.label,entry.note);
+            button(c,"Open source",()->open(entry.url));
+        }
         info(c,"Compatibility","A standalone GSI system.img is not a complete, bootable VM. Kernel, init, storage and virtual devices require an independently tested backend.");
     }
     private void renderFiles() {
