@@ -23,7 +23,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Install Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
       - name: Unit tests, lint, and build
         run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - name: Verify signed and aligned APK
@@ -32,14 +32,17 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
+          unzip -p "$APK" lib/arm64-v8a/libpakmono_native.so > /tmp/pakmono-native.so
+          readelf -h /tmp/pakmono-native.so | grep -E 'Machine:.*AArch64'
+          readelf -Ws /tmp/pakmono-native.so | grep 'Java_com_pakmono_os_core_NativeProbe_probe'
           mkdir -p dist
-          cp "$APK" dist/Pakmono_OS_V0.2_debug.apk
+          cp "$APK" dist/Pakmono_OS_V0.3_ARM64_debug.apk
           cd dist
           sha256sum *.apk > SHA256SUMS
       - name: Upload installable debug package
         uses: actions/upload-artifact@v4
         with:
-          name: Pakmono-OS-V0.2-debug
+          name: Pakmono-OS-V0.3-ARM64-debug
           path: dist/
           retention-days: 3
           if-no-files-found: error
