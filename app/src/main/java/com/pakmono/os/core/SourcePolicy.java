@@ -8,7 +8,7 @@ import java.util.Set;
 /** Secure official-source allowlist. No private vendor or redirect endpoints. */
 public final class SourcePolicy {
     private static final Set<String> ALLOWED = new HashSet<>(
-        Arrays.asList("dl.google.com","storage.googleapis.com","download.lineageos.org"));
+        Arrays.asList("dl.google.com","download.lineageos.org"));
     private SourcePolicy() {}
     public static URI requireOfficialHttps(String candidate) {
         try {
