@@ -33,7 +33,7 @@ public class GuestSessionTest {
         GuestSession s = new GuestSession(); s.failed("crash");
         assertEquals(GuestSession.State.ERROR,s.state()); assertEquals("crash",s.error());
     }
-    @Test public void unavailableBackendFailsClosed() {
+    @Test public void unavailableBackendFailsClosed() throws Exception {
         RuntimeBackend b = new UnavailableBackend();
         assertFalse(b.available());
         try { b.start(new GuestSession(),"bad.img"); fail("should throw"); }
