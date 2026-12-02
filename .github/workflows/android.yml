@@ -3,7 +3,7 @@ on:
   push:
     branches: [feature/dual-arm-abi]
     paths:
-      - 'app/src/main/cpp/**'
+      - 'app/**'
       - '.github/workflows/android.yml'
   workflow_dispatch:
     inputs:
