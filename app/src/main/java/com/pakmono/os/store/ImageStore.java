@@ -33,6 +33,12 @@ public final class ImageStore {
 
     /** Consumes and closes the input stream whether the operation succeeds or fails. */
     public static Imported storeVerified(Context context, InputStream in, String expectedSha256) throws Exception {
+        try (InputStream source = java.util.Objects.requireNonNull(in, "input")) {
+            return storeOpenStream(context, source, expectedSha256);
+        }
+    }
+
+    private static Imported storeOpenStream(Context context, InputStream source, String expectedSha256) throws Exception {
         if (expectedSha256 == null || !expectedSha256.matches("(?i)[a-f0-9]{64}"))
             throw new IllegalArgumentException("Trusted 64-character SHA-256 is required");
         String expected = expectedSha256.toLowerCase(Locale.ROOT);
@@ -44,7 +50,7 @@ public final class ImageStore {
         long count = 0;
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            try (InputStream source = in; FileOutputStream out = new FileOutputStream(temp)) {
+            try (FileOutputStream out = new FileOutputStream(temp)) {
                 byte[] block = new byte[128 * 1024];
                 int n;
                 while ((n = source.read(block)) != -1) {
