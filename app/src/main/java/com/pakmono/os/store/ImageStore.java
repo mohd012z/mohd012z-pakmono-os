@@ -66,10 +66,8 @@ public final class ImageStore {
                 throw new SecurityException("SHA-256 mismatch: data discarded");
             // .asset denotes an unclassified, verified byte stream, NOT a bootable disk.
             File target = new File(dir, actual + ".asset");
-            if (!temp.renameTo(target)) {
-                if (target.isFile() && target.length() == count) return new Imported(target, count, actual);
+            if (!temp.renameTo(target))
                 throw new IllegalStateException("Cannot atomically store verified asset");
-            }
             return new Imported(target, count, actual);
         } finally {
             if (temp.exists()) temp.delete();
