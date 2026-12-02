@@ -7,6 +7,8 @@
 extern "C" JNIEXPORT jstring JNICALL Java_com_pakmono_os_core_NativeProbe_probe(JNIEnv* env,jclass) {
 #if defined(__aarch64__)
  const char* abi="arm64-v8a";
+#elif defined(__arm__)
+ const char* abi="armeabi-v7a";
 #else
  const char* abi="unsupported";
 #endif
