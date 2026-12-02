@@ -2,7 +2,7 @@
 
 [Architecture and reverse-engineering evidence](docs/ARCHITECTURE.md) · [Official AndVM reference](https://andvm.cn/en/) · [UI concept](https://canva.link/fwnrliqlacpa2fr)
 
-## Status: V0.2 host implementation (not a bootable Android VM)
+## Status: V0.3 host implementation (not a bootable Android VM)
 
 Pakmono OS is an **independent Android application**, `com.pakmono.os`. It currently provides a compact dashboard, host hardware hints, configuration for standard and rooted lab guest modes, checksum-verified ROM asset imports/downloads, and a user-initiated draggable floating controller. **No native Android guest runtime has been integrated or boot-tested.** Rooted guest selection never requests root on the host phone.
 
@@ -37,7 +37,7 @@ app/src/test/java/com/pakmono/os/core/
 ## Produce the debug APK
 
 In GitHub: **Actions → Pakmono Android build → Run workflow → main**.
-If the workflow passes, download `Pakmono-OS-V0.2-debug`; it contains `Pakmono_OS_V0.2_debug.apk` and `SHA256SUMS`. GitHub's job must actually pass before claiming a valid artifact. No Android SDK or Gradle compiler is available in this chat's local environment.
+If the workflow passes, download `Pakmono-OS-V0.3-ARM64-debug`; it contains `Pakmono_OS_V0.3_ARM64_debug.apk` and `SHA256SUMS`. GitHub's job must actually pass before claiming a valid artifact. No Android SDK or Gradle compiler is available in this chat's local environment.
 
 ## Roadmap to genuine virtualization
 

@@ -1,4 +1,4 @@
-# Pakmono OS V0.2 — Test evidence and acceptance gates
+# Pakmono OS V0.3 — Test evidence and acceptance gates
 
 ## Executed in analysis environment (2026-12-02)
 
@@ -21,7 +21,7 @@ GitHub Actions → **Pakmono Android build** → **Run workflow** on `main`. Ver
 
 ## Device acceptance checklist
 
-- Install `Pakmono_OS_V0.2_debug.apk` on Poco F6 Pro Android 16; capture `adb logcat` or device diagnostics.
+- Install `Pakmono_OS_V0.3_ARM64_debug.apk` on Poco F6 Pro Android 16; capture `adb logcat` or device diagnostics.
 - Check Home/Images/Settings navigation, portrait/landscape, TalkBack labels, large fonts.
 - Deny overlay permission, then grant; test drag, expand, tap to open app, close overlay, notification and process kill.
 - Import a known small fixture from Documents with official SHA-256, test wrong SHA-256, zero-byte input, oversized input, file-picker cancellation, duplicate import, storage full.

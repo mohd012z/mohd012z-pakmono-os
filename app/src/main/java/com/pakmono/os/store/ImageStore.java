@@ -5,6 +5,7 @@ import android.net.Uri;
 import android.os.StatFs;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
@@ -33,6 +34,15 @@ public final class ImageStore {
 
     /** Consumes and closes the input stream whether the operation succeeds or fails. */
     public static Imported storeVerified(Context context, InputStream in, String expectedSha256) throws Exception {
+        try {
+            return storeVerifiedOpen(context, in, expectedSha256);
+        } finally {
+            // Closing twice is safe for stream types used here; covers early validation failures.
+            try { in.close(); } catch (IOException ignored) { }
+        }
+    }
+
+    private static Imported storeVerifiedOpen(Context context, InputStream in, String expectedSha256) throws Exception {
         if (expectedSha256 == null || !expectedSha256.matches("(?i)[a-f0-9]{64}"))
             throw new IllegalArgumentException("Trusted 64-character SHA-256 is required");
         String expected = expectedSha256.toLowerCase(Locale.ROOT);
