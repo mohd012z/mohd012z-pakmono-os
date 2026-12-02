@@ -1,6 +1,11 @@
 name: ARM64 guest execution smoke
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/dual-arm-abi]
+    paths:
+      - 'tests/native/**'
+      - '.github/workflows/native-guest-smoke.yml'
 permissions:
   contents: read
 jobs:
