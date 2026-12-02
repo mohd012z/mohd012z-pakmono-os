@@ -212,7 +212,7 @@ public final class MainActivity extends Activity {
         heading("Engineering diagnostics");
         LinearLayout diag=card();
         info(diag,"VM backend",backend.name()+" (boot unavailable)");
-        info(diag,"Native ARM ABI",com.pakmono.os.core.NativeProbe.status());
+        button(diag,"Check native runtime process",this::probeRuntimeProcess);
         info(diag,"Pending","Guest kernel, QEMU engine, Android boot, root isolation, guest display and file transport");
         info(diag,"Host capability hints",new HostCapabilities(this).summary());
         info(diag,"AVF advertised by host",getPackageManager().hasSystemFeature("android.software.virtualization_framework")?"Yes; APIs still restricted":"Not reported");
@@ -275,6 +275,45 @@ public final class MainActivity extends Activity {
             }
         });
     }
+    private android.content.ServiceConnection runtimeConnection;
+    private final android.os.Handler runtimeHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable runtimeTimeout = () -> finishRuntimeProbe("Runtime diagnostics timed out");
+    private void finishRuntimeProbe(String result) {
+        runtimeHandler.removeCallbacks(runtimeTimeout);
+        if (runtimeConnection != null) {
+            unbindService(runtimeConnection);
+            runtimeConnection = null;
+        }
+        if (!isFinishing() && !isDestroyed()) message(result);
+    }
+    private void probeRuntimeProcess() {
+        if (runtimeConnection != null) return;
+        android.os.Messenger reply = new android.os.Messenger(new android.os.Handler(android.os.Looper.getMainLooper(), msg -> {
+            if (runtimeConnection == null || msg.what != com.pakmono.os.runtime.NativeRuntimeService.STATUS) return true;
+            Bundle data = msg.getData();
+            finishRuntimeProbe("Runtime PID: " + data.getInt("pid") + "; UI PID: " + android.os.Process.myPid()
+                + "\n" + data.getString("diagnostics", "No diagnostics"));
+            return true;
+        }));
+        runtimeConnection = new android.content.ServiceConnection() {
+            @Override public void onServiceConnected(android.content.ComponentName name, android.os.IBinder binder) {
+                if (runtimeConnection != this) return;
+                android.os.Message request = android.os.Message.obtain(null, com.pakmono.os.runtime.NativeRuntimeService.STATUS);
+                request.replyTo = reply;
+                try { new android.os.Messenger(binder).send(request); }
+                catch (android.os.RemoteException e) { finishRuntimeProbe("Runtime IPC failed"); }
+            }
+            @Override public void onServiceDisconnected(android.content.ComponentName name) {
+                if (runtimeConnection == this) finishRuntimeProbe("Runtime process disconnected");
+            }
+        };
+        try {
+            if (!bindService(new Intent(this, com.pakmono.os.runtime.NativeRuntimeService.class), runtimeConnection, BIND_AUTO_CREATE)) {
+                runtimeConnection = null; message("Runtime service unavailable"); return;
+            }
+            runtimeHandler.postDelayed(runtimeTimeout, 5000);
+        } catch (SecurityException e) { runtimeConnection = null; message("Runtime binding denied"); }
+    }
     private void message(String value) {Toast.makeText(this,value,Toast.LENGTH_LONG).show();}
-    @Override protected void onDestroy() {executor.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy() {runtimeHandler.removeCallbacks(runtimeTimeout);if(runtimeConnection!=null){unbindService(runtimeConnection);runtimeConnection=null;}executor.shutdownNow();super.onDestroy();}
 }
