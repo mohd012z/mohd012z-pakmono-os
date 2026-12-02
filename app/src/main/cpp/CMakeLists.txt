@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(pakmono_native LANGUAGES CXX)
+add_library(pakmono_native SHARED probe.cpp)
+target_compile_features(pakmono_native PRIVATE cxx_std_17)
+target_compile_options(pakmono_native PRIVATE -Wall -Wextra -Werror)
