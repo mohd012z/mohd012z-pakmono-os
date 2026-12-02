@@ -1,6 +1,11 @@
 name: Pakmono Android build
 on:
   workflow_dispatch:
+    inputs:
+      telegram_delivery:
+        description: Send verified APK to configured private chat
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
@@ -38,3 +43,31 @@ jobs:
           path: dist/
           retention-days: 3
           if-no-files-found: error
+
+      - name: Deliver verified APK via Pakmono bot
+        if: inputs.telegram_delivery
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, json, subprocess, sys
+          token=os.environ.get("BOT_TOKEN","")
+          chat=os.environ.get("CHAT_ID","")
+          if not token or not chat: sys.exit("Telegram secrets missing; GitHub artifact retained")
+          apk=next(pathlib.Path("dist").glob("*.apk"))
+          if apk.stat().st_size > 50_000_000: sys.exit("APK exceeds Telegram upload limit; GitHub artifact retained")
+          def call(method, fields):
+              args=["curl","--silent","--fail","--max-time","180","--request","POST"]
+              for k,v in fields.items(): args += ["--form", k+"="+v]
+              args += ["https://api.telegram.org/bot"+token+"/"+method]
+              p=subprocess.run(args,capture_output=True)
+              if p.returncode: sys.exit("Telegram request failed; GitHub artifact retained")
+              result=json.loads(p.stdout)
+              if not result.get("ok"): sys.exit("Telegram rejected request")
+              return result["result"]
+          bot=call("getMe",{})
+          if bot.get("username","").lower()!="pakmonobot": sys.exit("Unexpected bot identity; delivery blocked")
+          receipt=call("sendDocument",{"chat_id":chat,"document":"@"+str(apk),"caption":"Pakmono verified debug APK | "+pathlib.Path("dist/SHA256SUMS").read_text().strip(),"disable_notification":"true"})
+          print("Telegram upload confirmed; message ID:",receipt["message_id"])
+          PY
