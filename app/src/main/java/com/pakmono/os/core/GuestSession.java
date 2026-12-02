@@ -15,18 +15,20 @@ public final class GuestSession {
         if (next == null) throw new IllegalArgumentException("mode");
         if (state == State.STARTING || state == State.RUNNING || state == State.STOPPING)
             throw new IllegalStateException("Cannot change mode while guest is active");
-        mode = next;
+        if (mode != next) { mode = next; state = State.NEW; error = ""; }
     }
     public synchronized void prepare(boolean trustedImage, boolean compatibleBackend) {
-        if (!trustedImage) throw new IllegalStateException("No verified guest image");
-        if (!compatibleBackend) throw new IllegalStateException("No compatible VM backend installed");
         if (state == State.RUNNING || state == State.STARTING || state == State.STOPPING)
             throw new IllegalStateException("Guest is active");
+        if (!trustedImage || !compatibleBackend) {
+            failed(!trustedImage ? "No verified guest image" : "No compatible VM backend installed");
+            throw new IllegalStateException(error);
+        }
         error = "";
         state = State.READY;
     }
     public synchronized void beginStart() {
-        if (state != State.READY && state != State.STOPPED) throw new IllegalStateException("Guest not ready");
+        if (state != State.READY) throw new IllegalStateException("Guest not ready");
         state = State.STARTING;
     }
     public synchronized void started() {
