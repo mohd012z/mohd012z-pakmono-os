@@ -1,0 +1,33 @@
+name: ARM64 guest execution smoke
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install host test tools
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-arm clang lld
+      - name: Build and execute bare-metal ARM64 guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          clang --target=aarch64-none-elf -nostdlib -fuse-ld=lld -Wl,-Ttext=0x40080000 -Wl,-e,_start tests/native/guest.S -o evidence/guest.elf
+          readelf -h evidence/guest.elf | tee evidence/elf.txt
+          set +e
+          timeout 15s qemu-system-aarch64 -machine virt -cpu cortex-a57 -accel tcg -smp 2 -m 128M -display none -monitor none -serial stdio -nic none -kernel evidence/guest.elf > evidence/serial.log 2>&1
+          rc=$?
+          set -e
+          cat evidence/serial.log
+          test "$rc" = 124
+          grep -Fx 'PAKMONO_ARM64_RAM_OK' evidence/serial.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arm64-guest-evidence
+          path: evidence/
+          retention-days: 3
