@@ -29,6 +29,9 @@ import java.util.concurrent.Executors;
 /** Compact host management UI. Real guest execution is deliberately unavailable. */
 public final class MainActivity extends Activity {
     private static final int PICK_IMAGE = 70;
+    private static final int PICK_HOST=71, EXPORT_HOST=72;
+    private String exportId="";
+    private static final String EXPORT_KEY="export_id";
     private static final int BG=0xff0c1325, CARD=0xff18223b, CYAN=0xff60d7ed, MUTED=0xffb6c5dc;
     private final GuestSession session = new GuestSession();
     private final RuntimeBackend backend = new UnavailableBackend();
@@ -40,6 +43,7 @@ public final class MainActivity extends Activity {
     private String imagePath="";
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if(state!=null) exportId=state.getString(EXPORT_KEY,"");
         imageHash=getPreferences(MODE_PRIVATE).getString("image_sha","");
         imagePath=getPreferences(MODE_PRIVATE).getString("image_path","");
         String choice=getPreferences(MODE_PRIVATE).getString("mode","STANDARD");
@@ -84,11 +88,12 @@ public final class MainActivity extends Activity {
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         switch(tab) {
             case "Images": renderImages();break;
+            case "Files": renderFiles();break;
             case "Settings": renderSettings();break;
             default: renderHome();break;
         }
         LinearLayout nav=new LinearLayout(this);nav.setOrientation(LinearLayout.HORIZONTAL);
-        for (String item:new String[]{"Home","Images","Settings"}) {
+        for (String item:new String[]{"Home","Images","Files","Settings"}) {
             TextView n=text(item,15,item.equals(tab)?CYAN:MUTED);
             n.setGravity(Gravity.CENTER);nav.addView(n,new LinearLayout.LayoutParams(0,dp(54),1));
             n.setOnClickListener(v->draw(item));
@@ -169,6 +174,29 @@ public final class MainActivity extends Activity {
         button(c,"Open official LineageOS downloads",()->open(OsSourceRegistry.LINEAGE.url));
         info(c,"Compatibility","A standalone GSI system.img is not a complete, bootable VM. Kernel, init, storage and virtual devices require an independently tested backend.");
     }
+    private void renderFiles() {
+        heading("Host file bridge");
+        LinearLayout c=card();
+        info(c,"Private staging","Import files from your phone. Guest transfer is disabled until a VM backend exists.");
+        button(c,"Import host file",()->{
+            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");
+            i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,PICK_HOST);
+        });
+        try {
+            for(File file:com.pakmono.os.store.HostBridge.list(this)){
+                info(c,file.getName(),file.length()+" bytes");
+                button(c,"Export staged file",()->{
+                    exportId=file.getName();
+                    Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("application/octet-stream");
+                    i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,exportId);
+                    startActivityForResult(i,EXPORT_HOST);
+                });
+            }
+        } catch(java.io.IOException e){info(c,"Error",e.getMessage());}
+    }
+    @Override protected void onSaveInstanceState(Bundle state){
+        state.putString(EXPORT_KEY,exportId);super.onSaveInstanceState(state);
+    }
     private void renderSettings() {
         heading("Floating controller");
         LinearLayout overlay=card();
@@ -216,6 +244,16 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if ((requestCode==PICK_HOST||requestCode==EXPORT_HOST)&&resultCode==RESULT_OK&&data!=null&&data.getData()!=null){
+            Uri uri=data.getData();String id=exportId;
+            executor.execute(()->{
+                try {
+                    if(requestCode==PICK_HOST)com.pakmono.os.store.HostBridge.stage(getApplicationContext(),uri);
+                    else com.pakmono.os.store.HostBridge.export(getApplicationContext(),id,uri);
+                    runOnUiThread(()->{if(!isFinishing()){draw("Files");message("Host file operation completed");}});
+                }catch(Exception e){runOnUiThread(()->{if(!isFinishing())message("File operation failed: "+e.getMessage());});}
+            });return;
+        }
         if (requestCode!=PICK_IMAGE || resultCode!=RESULT_OK || data==null || data.getData()==null) return;
         String checksum=expectedHash==null?"":expectedHash.getText().toString().trim();
         Uri source=data.getData();
