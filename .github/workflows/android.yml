@@ -6,31 +6,35 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - run: gradle --no-daemon :app:assembleDebug :app:lintDebug
-      - name: Verify APK
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Unit tests, lint, and build
+        run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Verify signed and aligned APK
         run: |
           set -eu
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$APK"
           mkdir -p dist
-          cp "$APK" dist/Pakmono_OS_V0.1_debug.apk
+          cp "$APK" dist/Pakmono_OS_V0.2_debug.apk
           cd dist
           sha256sum *.apk > SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - name: Upload installable debug package
+        uses: actions/upload-artifact@v4
         with:
-          name: Pakmono-OS-V0.1-debug
+          name: Pakmono-OS-V0.2-debug
           path: dist/
           retention-days: 3
           if-no-files-found: error
