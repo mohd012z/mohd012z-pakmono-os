@@ -1,10 +1,16 @@
-# Pakmono Telegram staging v0.2.0
+# Pakmono Telegram staging v0.2.1
 
 This module is independent of the Android APK workflow and existing pakmono-rea-staging Worker. It implements an owner-only private-chat command responder; it does not run REA actions or send APKs. No production webhook changes are made by this branch.
 
 ## Local regression tests
 
 Run `node telegram-staging/worker.test.mjs` and `node --test telegram-staging/worker.http.test.mjs` with Node 20 or newer. These tests use synthetic Telegram responses and do not contact Telegram. The HTTP adapter suite exercises real Node Request/Response objects, bounded payload reading, access rejection, reply receipt and retry behavior. Real credentials, Telegram delivery and deployed Cloudflare runtime still need separate verification.
+
+## REA regression and diagnostics
+
+Run `node --test telegram-staging/rea.test.mjs`. V0.2.0 reproduced cache saturation (`full` after completed entry fills cache); V0.2.1 reclaims a completed entry, preserves pending entries, rejects malformed mentions and invalid message receipts. All 4 REA tests passed locally under Node v22.16.0 with synthetic Telegram API responses; worker and test Git blob hashes matched the locally tested files.
+
+Run `node telegram-staging/diagnose.mjs` from an authorized environment with TELEGRAM_BOT_TOKEN supplied via private environment configuration. Optionally set TELEGRAM_EXPECTED_WEBHOOK_URL for comparison. The diagnostic calls getMe and getWebhookInfo only; it prints redacted status, never a token, raw error or webhook URL. A successful identity check is not a live reply test. It has not been executed against Telegram.
 
 ## Cloudflare staging gate
 
@@ -19,5 +25,5 @@ Run `node telegram-staging/worker.test.mjs` and `node --test telegram-staging/wo
 
 - `/apk` is informational only; no storage or APK delivery integration is enabled here.
 - `/status` and `/health` Telegram replies do not claim REA backend health.
-- Bounded in-memory deduplication suppresses known successful retries for 10 minutes and rejects concurrent duplicates in the same Worker isolate. It is not persistent across isolates/restarts; an ambiguous send failure may still result in duplicate delivery. A persistent design requires a separately verified RM0 storage configuration.
+- Bounded in-memory deduplication suppresses known successful retries for up to 10 minutes (completed records may be evicted when the cache is full) and rejects concurrent duplicates in the same Worker isolate. It is not persistent across isolates/restarts; an ambiguous send failure may still result in duplicate delivery. A persistent design requires a separately verified RM0 storage configuration.
 - No paid plan is authorized by this change. No deploy or webhook registration is performed by the repository itself.
