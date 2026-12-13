@@ -1,0 +1,11 @@
+name = "msa-telegram-mini-server-staging"
+main = "worker.mjs"
+compatibility_date = "2026-12-03"
+workers_dev = false
+preview_urls = false
+[vars]
+PAKMONO_ENABLED = "false"
+NEWS_ENABLED = "false"
+MART_ENABLED = "false"
+MSA_ENABLED = "false"
+LOLA_ENABLED = "false"
