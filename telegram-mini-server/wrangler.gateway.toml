@@ -1,0 +1,12 @@
+name = "msa-telegram-recovery-staging"
+main = "gateway.mjs"
+compatibility_date = "2026-12-03"
+workers_dev = false
+preview_urls = false
+[vars]
+GATEWAY_ENABLED = "false"
+PAKMONO_ROUTE_ENABLED = "false"
+NEWS_ROUTE_ENABLED = "false"
+MART_ROUTE_ENABLED = "false"
+MSA_ROUTE_ENABLED = "false"
+LOLA_ROUTE_ENABLED = "false"
