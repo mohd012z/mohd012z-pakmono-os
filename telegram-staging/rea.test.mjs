@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker,{createDedup} from './worker.mjs';
+const env={TELEGRAM_BOT_TOKEN:'synthetic',TELEGRAM_WEBHOOK_SECRET:'x'.repeat(32),TELEGRAM_ALLOWED_USER_ID:'123'};
+const calls=[];let mode='ok';
+globalThis.fetch=async(url,opts)=>{const method=url.split('/').at(-1);calls.push({method,payload:JSON.parse(opts.body)});if(mode==='fail')throw Error('mock');return Response.json({ok:true,result:method==='getMe'?{username:mode==='wrong'?'wrongbot':'pakmonobot'}:{message_id:mode==='zero'?0:42}});};
+const update=(id,text='/ping',user=123)=>({update_id:id,message:{chat:{id:user,type:'private'},from:{id:user,is_bot:false},text}});
+const post=(data,secret=env.TELEGRAM_WEBHOOK_SECRET)=>new Request('https://staging.invalid/telegram',{method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':secret},body:typeof data==='string'?data:JSON.stringify(data)});
+async function check(req,status,delta,e=env){const n=calls.length;const r=await worker.fetch(req,e);assert.equal(r.status,status);assert.equal(calls.length-n,delta);assert.equal(r.headers.get('cache-control'),'no-store');return r.json();}
+test('completed cache saturation must not block new commands',()=>{const d=createDedup(()=>0,1,600000);assert.equal(d.claim('1'),'new');d.finish('1',true);assert.equal(d.claim('2'),'new');});
+test('pending capacity remains protected; failures release claim',()=>{const d=createDedup(()=>0,1,600000);assert.equal(d.claim('1'),'new');assert.equal(d.claim('1'),'pending');assert.equal(d.claim('2'),'full');d.finish('1',false);assert.equal(d.claim('2'),'new');});
+test('HTTP adapter, valid response, rejection and retry',async()=>{await check(new Request('https://staging.invalid/health'),503,0,{});await check(new Request('https://staging.invalid/health'),200,0);await check(post(update(101),'wrong'),403,0);await check(post(update(102,'/ping',456)),200,0);await check(post('{bad'),400,0);await check(post(update(-1)),400,0);await check(post('a'.repeat(65537)),400,0);assert.equal((await check(post(update(103)),200,2)).replied,true);assert.match(calls.at(-1).payload.text,/Pong/);assert.equal((await check(post(update(103)),200,0)).duplicate,true);mode='wrong';await check(post(update(104)),502,1);mode='fail';await check(post(update(105)),502,1);mode='ok';await check(post(update(105)),200,2);await check(post(update(106,'/start')),200,2);});
+test('malformed bot mention ignored and zero receipt rejected',async()=>{await check(post(update(107,'/ping@pakmonobot@extra')),200,0);mode='zero';await check(post(update(108)),502,2);mode='ok';await check(post(update(108)),200,2);});
