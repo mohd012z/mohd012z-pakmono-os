@@ -1,5 +1,5 @@
 async function handle(input,env,telegram,dedup) {
-  const version="0.2.0";
+  const version="0.2.1";
   const result=(status,body)=>({status,body});
   const ready=typeof env.TELEGRAM_BOT_TOKEN==="string" && env.TELEGRAM_BOT_TOKEN.length>0 &&
     typeof env.TELEGRAM_WEBHOOK_SECRET==="string" && /^[A-Za-z0-9_-]{32,256}$/.test(env.TELEGRAM_WEBHOOK_SECRET) &&
@@ -17,7 +17,7 @@ async function handle(input,env,telegram,dedup) {
   if(!m||m.chat?.type!=="private"||String(m.from?.id)!==String(env.TELEGRAM_ALLOWED_USER_ID)||String(m.chat?.id)!==String(env.TELEGRAM_ALLOWED_USER_ID)||m.from?.is_bot||typeof m.text!=="string") return result(200,{ok:true,ignored:true});
   const token=m.text.trim().split(/\s+/,1)[0].toLowerCase();
   const parts=token.split("@");
-  if(parts.length>1&&parts[1]!=="pakmonobot")return result(200,{ok:true,ignored:true});
+  if(parts.length>2||(parts.length===2&&parts[1]!=="pakmonobot"))return result(200,{ok:true,ignored:true});
   const cmd=parts[0];
   const menu="Pakmono staging\n/start /help /ping /status /health /version /apk";
   const replies={"/start":menu,"/help":menu,"/ping":"Pong — Pakmono staging responds.","/status":"Pakmono Telegram staging. Android VM and APK delivery are not verified by this endpoint.","/health":"Webhook handler reached; live backend health is not verified.","/version":"Pakmono Telegram staging v"+version,"/apk":"APK delivery is not enabled in this staging service."};
@@ -31,7 +31,7 @@ async function handle(input,env,telegram,dedup) {
     const me=await telegram("getMe",{});
     if(String(me?.username||"").toLowerCase()!=="pakmonobot") return result(502,{ok:false,reason:"identity_mismatch"});
     const receipt=await telegram("sendMessage",{chat_id:m.chat.id,text:message,disable_notification:true});
-    if(!Number.isSafeInteger(receipt?.message_id))return result(502,{ok:false,reason:"no_receipt"});
+    if(!Number.isSafeInteger(receipt?.message_id)||receipt.message_id<=0)return result(502,{ok:false,reason:"no_receipt"});
     delivered=true;
     return result(200,{ok:true,replied:true});
   }catch{return result(502,{ok:false,reason:"telegram_unavailable"});}
@@ -56,7 +56,14 @@ function createDedup(now=Date.now,max=1024,ttl=600000){
       for(const [k,v] of entries)if(v.state==="done"&&v.expires<=t)entries.delete(k);
       const found=entries.get(key);
       if(found)return found.state;
-      if(entries.size>=max)return "full";
+      if(entries.size>=max){
+        // Never evict a pending delivery. Reclaim the oldest completed record.
+        let reclaimed=false;
+        for(const [k,v] of entries){
+          if(v.state==="done"){entries.delete(k);reclaimed=true;break;}
+        }
+        if(!reclaimed)return "full";
+      }
       entries.set(key,{state:"pending"});
       return "new";
     },
