@@ -1,10 +1,10 @@
-# Pakmono Telegram staging v0.1.0
+# Pakmono Telegram staging v0.2.0
 
 This module is independent of the Android APK workflow and existing pakmono-rea-staging Worker. It implements an owner-only private-chat command responder; it does not run REA actions or send APKs. No production webhook changes are made by this branch.
 
 ## Local regression tests
 
-Run `node telegram-staging/worker.test.mjs` with Node 20 or newer. These tests use synthetic Telegram responses and do not contact Telegram. The HTTP adapter, real credentials, Telegram delivery and deployed runtime still need separate verification.
+Run `node telegram-staging/worker.test.mjs` and `node --test telegram-staging/worker.http.test.mjs` with Node 20 or newer. These tests use synthetic Telegram responses and do not contact Telegram. The HTTP adapter suite exercises real Node Request/Response objects, bounded payload reading, access rejection, reply receipt and retry behavior. Real credentials, Telegram delivery and deployed Cloudflare runtime still need separate verification.
 
 ## Cloudflare staging gate
 
@@ -19,5 +19,5 @@ Run `node telegram-staging/worker.test.mjs` with Node 20 or newer. These tests u
 
 - `/apk` is informational only; no storage or APK delivery integration is enabled here.
 - `/status` and `/health` Telegram replies do not claim REA backend health.
-- No durable update-id deduplication is implemented; Telegram retries can duplicate responses after an ambiguous delivery result.
+- Bounded in-memory deduplication suppresses known successful retries for 10 minutes and rejects concurrent duplicates in the same Worker isolate. It is not persistent across isolates/restarts; an ambiguous send failure may still result in duplicate delivery. A persistent design requires a separately verified RM0 storage configuration.
 - No paid plan is authorized by this change. No deploy or webhook registration is performed by the repository itself.
